@@ -1,0 +1,13 @@
+Options -Indexes
+
+# فقط فایل‌های واقعاً حساس را بلاک کن
+Options -Indexes
+
+<IfModule mod_mime.c>
+    AddType application/manifest+json .json
+    AddType application/javascript .js
+    AddType image/png .png
+</IfModule>
+
+ErrorDocument 404 /cargos/error.php?code=404
+ErrorDocument 500 /cargos/error.php?code=500
