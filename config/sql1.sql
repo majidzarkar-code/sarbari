@@ -1,0 +1,9 @@
+ALTER TABLE users 
+ADD COLUMN company_name VARCHAR(150) NULL,
+ADD COLUMN company_address TEXT NULL,
+ADD COLUMN company_city VARCHAR(100) NULL,
+ADD COLUMN company_postal_code VARCHAR(10) NULL,
+ADD COLUMN company_phone VARCHAR(20) NULL,
+ADD COLUMN bank_card VARCHAR(20) NULL,
+ADD COLUMN bank_sheba VARCHAR(30) NULL,
+ADD COLUMN account_holder VARCHAR(150) NULL;

@@ -3,7 +3,7 @@ require_once __DIR__ . '/../init.php';
 requireLogin();
 
 $id = (int)(isset($_GET['id']) ? $_GET['id'] : 0);
-$stmt = $pdo->prepare("SELECT c.*, o.full_name AS owner_name, o.phone AS owner_phone,
+$stmt = $pdo->prepare("SELECT c.*, o.full_name AS owner_name, o.phone AS owner_phone, o.company_name AS owner_company , 
     d.full_name AS driver_name, d.license_plate AS driver_plate, d.phone AS driver_phone
     FROM cargos c 
     LEFT JOIN users o ON c.owner_id = o.id 
@@ -35,7 +35,7 @@ include __DIR__ . '/../incloads/header.php';
 
 <div class="waybill-paper">
     <div class="waybill-header">
-        <h3><i class="bi bi-truck"></i> بارنامه حمل و نقل</h3>
+        <h3><i class="bi bi-truck"></i> اطلاعات حمل و نقل بار</h3>
         <p class="small mb-1"><?= SITE_NAME ?></p>
         <div class="waybill-number">شماره: <span dir="ltr"><?= e($wbNumber) ?></span></div>
         <p class="small mt-2 mb-0">تاریخ صدور: <?= toJalali($cargo['created_at']) ?></p>
@@ -54,24 +54,35 @@ include __DIR__ . '/../incloads/header.php';
     </div>
     
     <div class="waybill-section">
-        <h6><i class="bi bi-geo-alt"></i> مسیر</h6>
+        <h6><i class="bi bi-geo-alt"></i> فرستنده و گیرنده</h6>
         <table class="waybill-table">
-            <tr><td>مبدا</td><td><strong><?= e($cargo['origin_city']) ?></strong>
-                <?php if ($cargo['origin_address']): ?><br><small><?= e($cargo['origin_address']) ?></small><?php endif; ?>
-            </td></tr>
-            <tr><td>مقصد</td><td><strong><?= e($cargo['destination_city']) ?></strong>
-                <?php if ($cargo['destination_address']): ?><br><small><?= e($cargo['destination_address']) ?></small><?php endif; ?>
-            </td></tr>
+            <tr><td style="color:blueviolet;font-style: blond;">مبدا: <strong><?= e($cargo['origin_city']?: '-') ?></strong>
+        </td></tr>
+        <tr><td>فرستنده: <?php if ($cargo['sender_name']): ?><strong><?= e($cargo['sender_name']?: '-') ?></strong></td>
+            <?php endif; ?>
+            <td><small><?= e($cargo['origin_address']) ?></small></td>
+            
+            <tr><td><strong>تلفن فرستنده: </strong></td>
+            <td><?= e($cargo['sender_phone'] ?: $cargo['owner_phone']) ?></td>
+        </tr>
+             <tr><td style="color:blueviolet;font-style: blond;">مقصد: <strong><?= e($cargo['destination_city']?: '-') ?></strong>
+        </td></tr>
+        <tr><td>گیرنده:  <?php if ($cargo['receiver_name']): ?><strong><?= e($cargo['receiver_name']?: '-') ?></strong></td>
+            <?php endif; ?>
+            <td><small><?= e($cargo['destination_address']) ?></small></td>
+            
+            <tr><td><strong>تلفن گیرنده: </strong></td>
+            <td><?= e($cargo['receiver_phone'] ?: $cargo['owner_phone']) ?></td>
+        </tr>
         </table>
     </div>
     
     <div class="waybill-section">
-        <h6><i class="bi bi-people"></i> فرستنده و گیرنده</h6>
+        <h6><i class="bi bi-people"> </i> ثبت کننده اگهی:</h6>
         <table class="waybill-table">
-            <tr><td>فرستنده</td><td><?= e($cargo['sender_name'] ?: $cargo['owner_name']) ?></td></tr>
-            <tr><td>تلفن فرستنده</td><td dir="ltr"><?= e($cargo['sender_phone'] ?: $cargo['owner_phone']) ?></td></tr>
-            <tr><td>گیرنده</td><td><?= e($cargo['receiver_name'] ?: '-') ?></td></tr>
-            <tr><td>تلفن گیرنده</td><td dir="ltr"><?= e($cargo['receiver_phone'] ?: '-') ?></td></tr>
+            <tr><td>نام اگهی گذار: </td><td><?= e($cargo['owner_name'] ) ?></td></tr>
+            <tr><td>نام کمپانی(شرکت , باربری): <small><?=  e($cargo['owner_company']) ?></small></td>
+            <td>تلفن اگهی گذار: <?= e($cargo['receiver_phone'] ?: '-') ?></td></tr>
         </table>
     </div>
     
@@ -81,7 +92,7 @@ include __DIR__ . '/../incloads/header.php';
         <table class="waybill-table">
             <tr><td>نام</td><td><?= e($cargo['driver_name']) ?></td></tr>
             <tr><td>پلاک</td><td><?= e($cargo['driver_plate'] ?: '-') ?></td></tr>
-            <tr><td>تلفن</td><td dir="ltr"><?= e($cargo['driver_phone'] ?: '-') ?></td></tr>
+            <tr><td>تلفن</td><td><?= e($cargo['driver_phone'] ?: '-') ?></td></tr>
         </table>
     </div>
     <?php endif; ?>
@@ -108,7 +119,7 @@ include __DIR__ . '/../incloads/header.php';
         <div class="signature-box"><div>امضاء گیرنده</div><div class="line"></div></div>
     </div>
     
-    <p class="text-center small text-muted mt-4 mb-0">این بارنامه به صورت الکترونیکی صادر شده است.</p>
+    <p class="text-center small text-muted mt-4 mb-0">اطلاعات این بارنامه قراردادی بین صاحب بار و راننده هست به صورت الکترونیکی  صادر شده است و این سایت نسبت به این قرارداد و مفاد ان هیچ مسِؤلیتی ندارد.</p>
 </div>
 
 <?php include __DIR__ . '/../incloads/footer.php'; ?>

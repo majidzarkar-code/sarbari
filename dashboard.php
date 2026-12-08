@@ -70,14 +70,22 @@ include __DIR__ . '/incloads/header.php';
 </div>
 
 <!-- دسترسی سریع -->
-<div class="row g-2 mb-4">
-    <?php if ($user['role'] !== 'Driver'): ?>
+<!-- دسترسی سریع -->
+<div class="row g-2 mb-4 d-none d-md-flex">
+    <?php if ($user['role'] === 'Admin' || $user['role'] === 'CargoOwner' || $user['role'] === 'FreightCompany'): ?>
     <div class="col-6 col-md-3">
         <a href="./cargos/cargo-create.php" class="btn btn-primary w-100 py-3">
             <i class="bi bi-plus-circle d-block fs-4 mb-1"></i> ثبت بار
         </a>
     </div>
     <?php endif; ?>
+    <?php if ($user['role'] === 'Driver'): ?>
+<div class="col-6 col-md-3">
+    <a href="./cargos/cargo-offers.php?mine=1" class="btn btn-outline-primary w-100 py-3">
+        <i class="bi bi-tags d-block fs-4 mb-1"></i> پیشنهادهای من
+    </a>
+</div>
+<?php endif; ?>
     <div class="col-6 col-md-3">
         <a href="./cargos/cargo-list.php" class="btn btn-outline-primary w-100 py-3">
             <i class="bi bi-search d-block fs-4 mb-1"></i> جستجو

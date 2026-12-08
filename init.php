@@ -1,6 +1,6 @@
 <?php
 // init.php — بارگذاری مرکزی همه فایل‌ها
-
+define('APP_ACCESS', true);
 if (session_status() === PHP_SESSION_NONE) session_start();
 date_default_timezone_set('Asia/Tehran');
 error_reporting(E_ALL);

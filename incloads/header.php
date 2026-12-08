@@ -41,7 +41,7 @@ if (isLoggedIn()) {
     <div class="container-fluid d-flex justify-content-between align-items-center">
         <button class="menu-btn" id="menuToggle"><i class="bi bi-list"></i></button>
         <a href="<?= BASE_URL ?>/dashboard.php" class="brand">
-            <i class="bi bi-truck"></i> باربری
+            <i class="bi bi-truck"></i> <?= SITE_NAME ?>
         </a>
         <div class="d-flex gap-2 align-items-center">
             <?php if ($unreadMsgs > 0): ?>
@@ -103,9 +103,15 @@ if (isLoggedIn()) {
             <i class="bi bi-credit-card"></i> پرداخت‌ها
         </a>
         <hr class="my-2 opacity-25">
-        <a href="<?= BASE_URL ?>/incloads/profile.php" class="<?= $currentPage === 'profile.php' ? 'active' : '' ?>">
+        <?php if ($user['role'] === 'Driver'): ?>
+        <a href="<?= BASE_URL ?>/incloads/driver-profile.php" class="<?= $currentPage === 'profile.php' ? 'active' : '' ?>">
             <i class="bi bi-person-circle"></i> پروفایل
         </a>
+        <?php else: ?>
+        <a href="<?= BASE_URL ?>/incloads/business-profill.php" class="<?= $currentPage === 'profile.php' ? 'active' : '' ?>">
+            <i class="bi bi-person-circle"></i> پروفایل
+        </a>
+        <?php endif; ?>
         <a href="<?= BASE_URL ?>/incloads/report.php">
             <i class="bi bi-bug"></i> گزارش مشکل
         </a>

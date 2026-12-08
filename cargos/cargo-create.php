@@ -1,7 +1,15 @@
 <?php
 require_once __DIR__ . '/../init.php';
 requireRole(array('Admin', 'CargoOwner', 'FreightCompany'));
-
+// --- الزام تکمیل پروفایل برای باربری و صاحب بار ---
+$currentUser = currentUser();
+if (in_array($currentUser['role'], array('CargoOwner', 'FreightCompany'))) {
+    if (!isBusinessProfileComplete($pdo, $currentUser['id'])) {
+        flash('error', 'لطفاً برای ثبت بار، ابتدا پروفایل تجاری خود را تکمیل کنید.');
+        $_SESSION['redirect_after_profile'] = './cargo-create.php';
+        redirect('/../incloads/business-profile.php');
+    }
+}
 $old = array(
     'cargoType'=>'','weight'=>'','originCity'=>'','destinationCity'=>'','originAddress'=>'',
     'destAddress'=>'','originPostal'=>'','destPostal'=>'','originLat'=>'','originLng'=>'',
@@ -11,6 +19,41 @@ $old = array(
 );
 $errors = array();
 
+// بارگذاری اطلاعات در صورت درخواست ثبت دوباره
+if (isset($_GET['repost']) && !isset($_POST['cargo_type'])) {
+    $repost_id = (int)$_GET['repost'];
+    $stmt = $pdo->prepare("SELECT * FROM cargos WHERE id = ? AND owner_id = ?");
+    $stmt->execute(array($repost_id, currentUser()['id']));
+    $repost = $stmt->fetch();
+    
+    if ($repost) {
+        $old = array(
+            'cargoType' => $repost['cargo_type'],
+            'weight' => $repost['weight'],
+            'originCity' => $repost['origin_city'],
+            'destinationCity' => $repost['destination_city'],
+            'originAddress' => $repost['origin_address'],
+            'destAddress' => $repost['destination_address'],
+            'originPostal' => $repost['origin_postal_code'],
+            'destPostal' => $repost['destination_postal_code'],
+            'originLat' => $repost['origin_lat'],
+            'originLng' => $repost['origin_lng'],
+            'destLat' => $repost['destination_lat'],
+            'destLng' => $repost['destination_lng'],
+            'freight' => $repost['freight_charge'],
+            'insurance' => $repost['insurance_amount'],
+            'negotiable' => $repost['is_negotiable'],
+            'description' => $repost['description'],
+            'senderName' => $repost['sender_name'],
+            'senderPhone' => $repost['sender_phone'],
+            'receiverName' => $repost['receiver_name'],
+            'receiverPhone' => $repost['receiver_phone'],
+            'category' => $repost['vehicle_categories'],
+            'subtype' => $repost['vehicle_preferences'],
+            'loadingJalali' => '' // تاریخ بارگیری جدید خالی می‌شود
+        );
+    }
+}
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $cargoType = trim(isset($_POST['cargo_type']) ? $_POST['cargo_type'] : '');
     $weight = (float)(isset($_POST['weight']) ? $_POST['weight'] : 0);
@@ -111,6 +154,9 @@ $structure = getVehicleStructure();
 $pageTitle = 'ثبت بار';
 include __DIR__ . '/../incloads/header.php';
 ?>
+
+<!-- افزودن استایل تقویم شمسی -->
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/persian-datepicker@1.2.0/dist/css/persian-datepicker.min.css">
 
 <h5 class="mb-3"><i class="bi bi-plus-circle text-success"></i> ثبت بار جدید</h5>
 
@@ -413,15 +459,6 @@ var currentTarget = 'origin';
 var selectedLat = null, selectedLng = null;
 var mapModal, mapInstance = null;
 
-function loadGoogleMaps(callback) {
-    if (window.google && window.google.maps) {
-        callback();
-        return;
-    }
-    // از iframe استفاده می‌کنیم (بدون نیاز به API Key)
-    callback();
-}
-
 function openMap(target) {
     currentTarget = target;
     var latInp = document.getElementById(target + '_lat');
@@ -449,7 +486,7 @@ function searchAddress() {
     var q = document.getElementById('mapSearch').value.trim();
     if (!q) return;
     
-    fetch('https://nominatim.openstreetmap.org/search?format=json&q=' + encodeURIComponent(q) + '&limit=1')
+    fetch('https://nominatim.openstreetmap.org/search?format=json&q=' + encodeURIComponent(q) + '&limit=1&accept-language=fa')
         .then(function(r) { return r.json(); })
         .then(function(data) {
             if (data && data.length > 0) {
@@ -481,9 +518,35 @@ function confirmLocation() {
     document.getElementById(currentTarget + '_lat').value = selectedLat;
     document.getElementById(currentTarget + '_lng').value = selectedLng;
     
-    document.getElementById(currentTarget + 'Preview').innerHTML = 
-        '<span class="text-success"><i class="bi bi-check-circle"></i> مختصات ثبت شد: ' + 
-        selectedLat + ', ' + selectedLng + '</span>';
+    // Reverse geocoding برای پر کردن خودکار شهر و آدرس
+    fetch(`https://nominatim.openstreetmap.org/reverse?format=json&lat=${selectedLat}&lon=${selectedLng}&accept-language=fa`)
+        .then(response => response.json())
+        .then(data => {
+            if (data && data.address) {
+                // استخراج شهر
+                let city = data.address.city || data.address.town || data.address.village || data.address.county || '';
+                // استخراج آدرس (می‌توانید جزئیات بیشتری اضافه کنید)
+                let address = data.display_name || '';
+                
+                // پر کردن فیلدهای مربوطه
+                let cityInput = document.querySelector(`input[name="${currentTarget}_city"]`);
+                let addressInput = document.querySelector(`textarea[name="${currentTarget}_address"]`);
+                if (cityInput && city) cityInput.value = city;
+                if (addressInput && address) addressInput.value = address;
+                
+                // بروزرسانی پیش‌نمایش
+                document.getElementById(currentTarget + 'Preview').innerHTML = 
+                    `<span class="text-success"><i class="bi bi-check-circle"></i> مختصات ثبت شد: ${selectedLat}, ${selectedLng}<br><strong>آدرس:</strong> ${address}</span>`;
+            } else {
+                document.getElementById(currentTarget + 'Preview').innerHTML = 
+                    `<span class="text-success"><i class="bi bi-check-circle"></i> مختصات ثبت شد: ${selectedLat}, ${selectedLng}</span>`;
+            }
+        })
+        .catch(error => {
+            console.error('Reverse geocoding error:', error);
+            document.getElementById(currentTarget + 'Preview').innerHTML = 
+                `<span class="text-success"><i class="bi bi-check-circle"></i> مختصات ثبت شد: ${selectedLat}, ${selectedLng}</span>`;
+        });
     
     mapModal.hide();
 }
@@ -496,6 +559,26 @@ function confirmLocation() {
         document.getElementById(t + 'Preview').innerHTML = 
             '<span class="text-success"><i class="bi bi-check-circle"></i> ثبت شده: ' + lat + ', ' + lng + '</span>';
     }
+});
+</script>
+
+<!-- افزودن اسکریپت‌های تقویم شمسی -->
+<script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/persian-date@1.1.0/dist/persian-date.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/persian-datepicker@1.2.0/dist/js/persian-datepicker.min.js"></script>
+<script>
+$(document).ready(function() {
+    $('.jalali-date').persianDatepicker({
+        format: 'YYYY/MM/DD',
+        initialValue: false,
+        autoClose: true,
+        observer: true,
+        calendar: {
+            persian: {
+                locale: 'fa'
+            }
+        }
+    });
 });
 </script>
 

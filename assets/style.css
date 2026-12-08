@@ -42,9 +42,38 @@ body {
 }
 .sidebar.active { right: 0; visibility: visible; pointer-events: auto; }
 @media (min-width: 992px) {
-    .sidebar, .overlay { display: none !important; }
-    .menu-btn { display: none; }
-    body { padding-bottom: 20px; }
+    /* دکمه منو در دسکتاپ هم نمایش داده شود (به صورت پیش‌فرض) */
+    .menu-btn {
+        display: inline-flex !important;
+        align-items: center;
+        justify-content: center;
+    }
+    
+    /* سایدبار در دسکتاپ هم پنهان باشد و فقط با کلیک باز شود */
+    .sidebar {
+        display: flex;          /* از حالت flex استفاده کند */
+        right: -300px;          /* همان مقدار پیش‌فرض (مخفی) */
+    }
+    
+    /* سایدبار فقط وقتی کلاس active گرفت باز شود */
+    .sidebar.active {
+        right: 0;
+    }
+    
+    /* لایه تاریک پشت سایدبار در دسکتاپ هم هنگام باز شدن نمایش داده شود */
+    .overlay.active {
+        display: block;
+    }
+    
+    /* نوار پایین (مخصوص موبایل) در دسکتاپ مخفی بماند */
+    .bottom-nav {
+        display: none !important;
+    }
+    
+    /* فاصله پایین صفحه در دسکتاپ کمتر شود */
+    body {
+        padding-bottom: 20px;
+    }
 }
 .sidebar-header { padding: 24px 20px; background: linear-gradient(135deg, #0d6efd, #0a58ca);
                   color: #fff; text-align: center; }

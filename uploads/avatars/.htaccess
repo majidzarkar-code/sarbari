@@ -1,0 +1,9 @@
+# فقط فایل‌های تصویری و PDF مجاز هستند
+<FilesMatch "\.(php|phtml|phar|php3|php4|php5|php7|php8|pl|py|cgi|sh)$">
+    Require all denied
+</FilesMatch>
+
+# جلوگیری از اجرای اسکریپت
+Options -ExecCGI -Indexes
+AddHandler cgi-script .php .phtml .phar .pl .py .cgi .sh
+php_flag engine off

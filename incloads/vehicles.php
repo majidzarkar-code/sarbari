@@ -1,24 +1,23 @@
 <?php
 // vehicles.php — ساختار دسته‌بندی خودروها
-
+if (!defined('APP_ACCESS')) { die('دسترسی غیرمجاز'); }
 function getVehicleStructure() {
     return array(
         'Sedan' => array(
-            'label' => 'سواری', 'icon' => 'bi-car-front-fill', 'color' => '#6f42c1',
+            'label' => 'اسباب کشی ', 'icon' => 'bi-box-seam', 'color' => '#6f42c1',
             'subtypes' => array(
-                'sedan_with_trunk' => 'صندوقدار',
-                'sedan_without_trunk' => 'بدون صندوق',
-                'sedan_any' => 'فرقی نداره',
+                'sedan_with_trunk' => 'وانت',
+                'sedan_without_trunk' => 'کامیون',
+                'sedan_any' => 'بین شهری',
             ),
         ),
         'Pickup' => array(
             'label' => 'وانت', 'icon' => 'bi-truck-front', 'color' => '#0d6efd',
             'subtypes' => array(
-                'pickup_double_cabin' => 'دو کابین',
                 'pickup_light_load' => 'وانت سبک بار',
                 'pickup_roomed' => 'اتاق‌دار (فلزی یا چادری)',
                 'pickup_nissan_dump' => 'نیسان کمپرسی',
-                'pickup_nissan' => 'نیسان',
+                'pickup_nissan' => 'وانت (3 تن)',
                 'pickup_crane' => 'جرثقیل',
                 'pickup_carrier' => 'خودروبر',
             ),
@@ -26,8 +25,8 @@ function getVehicleStructure() {
         'LightTruck' => array(
             'label' => 'کامیونت', 'icon' => 'bi-truck', 'color' => '#20c997',
             'subtypes' => array(
-                'lighttruck_tented' => 'چادری',
-                'lighttruck_edge' => 'اتاق لبه‌دار',
+                'lighttruck_tented' => '(5 تا 6 متری)چادری',
+                'lighttruck_edge' => '(اتاق (لبه‌دار',
                 'lighttruck_refrigerated' => 'یخچال‌دار',
                 'lighttruck_dump' => 'کمپرسی',
                 'lighttruck_crane' => 'جرثقیل',
@@ -37,10 +36,10 @@ function getVehicleStructure() {
         'Truck' => array(
             'label' => 'کامیون', 'icon' => 'bi-truck', 'color' => '#fd7e14',
             'subtypes' => array(
-                'truck_single' => 'کامیون تک',
-                'truck_ten_wheel' => 'ده چرخ',
-                'truck_tented' => 'چادری',
-                'truck_roomed' => 'اتاق‌دار',
+                'truck_single' => '(8 تن)کامیون تک',
+                'truck_ten_wheel' => '(10 تن)ده چرخ',
+                'truck_tented' => '(سبک بار)چادری',
+                'truck_roomed' => 'لبه(اتاق‌چوبی)',
                 'truck_dump' => 'کمپرسی',
                 'truck_crane' => 'جرثقیل',
                 'truck_refrigerated' => 'یخچال‌دار',
@@ -49,12 +48,12 @@ function getVehicleStructure() {
         'Trailer' => array(
             'label' => 'تریلی', 'icon' => 'bi-truck', 'color' => '#dc3545',
             'subtypes' => array(
-                'trailer_tractor' => 'کشنده',
-                'trailer_tented' => 'چادری',
-                'trailer_car_carrier' => 'سواری‌کش',
+                'trailer_tractor' => 'کشنده(فوق سنگین)',
+                'trailer_tented' => '(چادری)ترانزیت',
+                'trailer_car_carrier' => '(سواری‌کش)حمل خودرو',
                 'trailer_edge' => 'لبه‌دار',
                 'trailer_dump' => 'کمپرسی',
-                'trailer_flatbed' => 'کفی',
+                'trailer_flatbed' => 'کفی(سنگین بار)',
                 'trailer_refrigerated' => 'یخچال‌دار',
             ),
         ),

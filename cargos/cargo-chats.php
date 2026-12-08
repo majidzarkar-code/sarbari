@@ -4,7 +4,9 @@ requireLogin();
 
 $user = currentUser();
 $search = trim(isset($_GET['search']) ? $_GET['search'] : '');
+$isAdmin = ($user['role'] === 'Admin');
 
+// کوئری گرفتن لیست گفتگوهای قبلی (بدون تغییر)
 $sql = "SELECT m.*, 
     CASE WHEN m.sender_id = ? THEN m.receiver_id ELSE m.sender_id END AS other_id,
     c.cargo_type, c.origin_city, c.destination_city,
@@ -23,13 +25,22 @@ $stmt = $pdo->prepare($sql);
 $stmt->execute(array($user['id'],$user['id'],$user['id'],$user['id'],$user['id']));
 $chats = $stmt->fetchAll();
 
-// جستجوی کاربران
+// جستجوی کاربران با توجه به سطح دسترسی
 $users = array();
 if ($search !== '') {
-    $stmt = $pdo->prepare("SELECT id, full_name, phone, role FROM users 
-        WHERE id != ? AND (phone LIKE ? OR full_name LIKE ?) 
-        ORDER BY full_name LIMIT 20");
-    $stmt->execute(array($user['id'], "%$search%", "%$search%"));
+    if ($isAdmin) {
+        // مدیر: جستجو بر اساس نام، شماره موبایل و شماره پلاک ماشین
+        $stmt = $pdo->prepare("SELECT id, full_name, phone, role, license_plate FROM users 
+            WHERE id != ? AND (phone LIKE ? OR full_name LIKE ? OR license_plate LIKE ?) 
+            ORDER BY full_name LIMIT 20");
+        $stmt->execute(array($user['id'], "%$search%", "%$search%", "%$search%"));
+    } else {
+        // سایر کاربران: جستجو فقط بر اساس نام
+        $stmt = $pdo->prepare("SELECT id, full_name, phone, role, license_plate FROM users 
+            WHERE id != ? AND (full_name LIKE ?) 
+            ORDER BY full_name LIMIT 20");
+        $stmt->execute(array($user['id'], "%$search%"));
+    }
     $users = $stmt->fetchAll();
 }
 
@@ -45,7 +56,8 @@ include __DIR__ . '/../incloads/header.php';
     <div class="card-body">
         <form method="get" class="input-group">
             <input type="text" name="search" class="form-control" 
-                   placeholder="شماره موبایل یا نام..." value="<?= e($search) ?>">
+                   placeholder="<?= $isAdmin ? 'نام، شماره موبایل یا پلاک ماشین...' : 'جستجو بر اساس نام...' ?>" 
+                   value="<?= e($search) ?>">
             <button type="submit" class="btn btn-primary"><i class="bi bi-search"></i></button>
         </form>
     </div>
@@ -65,6 +77,10 @@ include __DIR__ . '/../incloads/header.php';
                                 <strong><?= e($u['full_name']) ?></strong>
                                 <div class="small text-muted" dir="ltr"><?= e($u['phone']) ?></div>
                                 <div class="small"><?= roleLabel($u['role']) ?></div>
+                                
+                                <?php if ($isAdmin && !empty($u['license_plate'])): ?>
+                                    <div class="small text-primary">پلاک: <?= e($u['license_plate']) ?></div>
+                                <?php endif; ?>
                             </div>
                             <i class="bi bi-chevron-left text-muted"></i>
                         </div>

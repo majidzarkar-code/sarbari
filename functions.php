@@ -1,6 +1,6 @@
 <?php
 // functions.php — توابع کمکی
-
+if (!defined('APP_ACCESS')) { die('دسترسی غیرمجاز'); }
 // ============ احراز هویت ============
 function isLoggedIn() {
     return isset($_SESSION['user_id']) && $_SESSION['user_id'];
@@ -86,12 +86,6 @@ function statusLabel($s) {
     $m = array('Active'=>'فعال','InTransit'=>'در حال حمل','Delivered'=>'تحویل شده','Cancelled'=>'لغو شده');
     return isset($m[$s]) ? $m[$s] : $s;
 }
-function canedit($userId) {
-    $user = currentUser();
-$canEdit = $user['role'] === 'Admin' || $cargo['owner_id'] == $user['id'];
-$canAssign = in_array($user['role'], array('Admin','FreightCompany'));
-$isDriver = $user['role'] === 'Driver' && $cargo['assigned_driver_id'] == $user['id'];
-}
 
 function statusColor($s) {
     $m = array('Active'=>'success','InTransit'=>'warning','Delivered'=>'info','Cancelled'=>'danger');
@@ -158,3 +152,89 @@ function avatarUrl($avatar) {
 function generateOTP() {
     return str_pad((string)random_int(0, 999999), 6, '0', STR_PAD_LEFT);
 }
+
+// 🔧 اصلاح شد: آکولاد بسته این تابع جا افتاده بود
+function autoUpdateInTransitCargos($pdo) {
+    try {
+        $stmt = $pdo->prepare("UPDATE cargos 
+            SET status = 'Delivered' 
+            WHERE status = 'InTransit' 
+            AND assigned_driver_id IS NOT NULL 
+            AND assigned_at IS NOT NULL
+            AND assigned_at <= DATE_SUB(NOW(), INTERVAL 7 DAY)");
+        $stmt->execute();
+    } catch (PDOException $e) {
+        try {
+            $pdo->exec("UPDATE cargos 
+                SET status = 'Delivered' 
+                WHERE status = 'InTransit' 
+                AND assigned_driver_id IS NOT NULL 
+                AND created_at <= DATE_SUB(NOW(), INTERVAL 7 DAY)");
+        } catch (PDOException $e2) {
+            $logDir = __DIR__ . '/logs';
+            if (!is_dir($logDir)) @mkdir($logDir, 0755, true);
+            @file_put_contents($logDir . '/auto_update_errors.log', 
+                date('Y-m-d H:i:s') . " | " . $e2->getMessage() . PHP_EOL, FILE_APPEND);
+        }
+    }
+} // ← این آکولاد جا افتاده بود!
+
+/**
+ * بررسی محدودیت تعداد بارهای راننده
+ */
+function checkDriverCargoLimits($pdo, $driverId) {
+    // بررسی تعداد بارهای در حال حمل (حداکثر ۱)
+    $stmt = $pdo->prepare("SELECT COUNT(*) FROM cargos WHERE assigned_driver_id = ? AND status = 'InTransit'");
+    $stmt->execute(array($driverId));
+    $inTransitCount = (int)$stmt->fetchColumn();
+    
+    if ($inTransitCount >= 1) {
+        // اجازه می‌دهیم بار جدید به وضعیت 'Active' برود، نه 'InTransit'
+        // بنابراین اینجا خطا برنمی‌گردانیم، بلکه در کد تایید تصمیم می‌گیریم
+        return 'driver_has_in_transit'; // نشانه‌گذاری برای منطق تصمیم‌گیری
+    }
+    
+    // بررسی تعداد بارهای فعال (حداکثر ۲)
+    $stmt = $pdo->prepare("SELECT COUNT(*) FROM cargos WHERE assigned_driver_id = ? AND status = 'Active'");
+    $stmt->execute(array($driverId));
+    $activeCount = (int)$stmt->fetchColumn();
+    
+    if ($activeCount >= 2) {
+        return 'این راننده در حال حاضر ۲ بار «فعال» دارد. هر راننده فقط می‌تواند ۲ بار فعال داشته باشد.';
+    }
+    
+    return null; // محدودیتی وجود ندارد
+}
+
+function isBusinessProfileComplete($pdo, $userId) {
+    $stmt = $pdo->prepare("SELECT company_name, company_address, company_city, company_postal_code, company_phone, bank_card, bank_sheba, account_holder FROM users WHERE id = ?");
+    $stmt->execute(array($userId));
+    $u = $stmt->fetch();
+    
+    if (!$u) return false;
+    
+    return !empty($u['company_name']) 
+        && !empty($u['company_address']) 
+        && !empty($u['company_city']) 
+        && !empty($u['company_postal_code']) 
+        && !empty($u['company_phone']) 
+        && (!empty($u['bank_card']) || !empty($u['bank_sheba']))
+        && !empty($u['account_holder']);
+}
+
+function isDriverProfileComplete($pdo, $userId) {
+    $stmt = $pdo->prepare("SELECT city, address, national_id, smart_card, license_plate, vehicle_category, vehicle_subtype FROM users WHERE id = ?");
+    $stmt->execute(array($userId));
+    $u = $stmt->fetch();
+    
+    if (!$u) return false;
+    
+    return !empty($u['city']) 
+        && !empty($u['address']) 
+        && !empty($u['national_id']) 
+        && !empty($u['smart_card']) 
+        && !empty($u['license_plate']) 
+        && !empty($u['vehicle_category']) 
+        && !empty($u['vehicle_subtype']);
+}
+?>

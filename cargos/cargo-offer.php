@@ -1,99 +1,133 @@
 <?php
 require_once __DIR__ . '/../init.php';
-requireRole('Driver');
+requireLogin();
 
-$cargoId = (int)(isset($_GET['id']) ? $_GET['id'] : 0);
 $user = currentUser();
+$cargo_id = (int)(isset($_GET['id']) ? $_GET['id'] : 0);
 
-$stmt = $pdo->prepare("SELECT * FROM cargos WHERE id = ? AND status = 'Active'");
-$stmt->execute(array($cargoId));
+// دریافت اطلاعات بار
+$stmt = $pdo->prepare("SELECT * FROM cargos WHERE id = ? AND status = 'Active' AND assigned_driver_id IS NULL");
+$stmt->execute(array($cargo_id));
 $cargo = $stmt->fetch();
-if (!$cargo) { flash('error','بار یافت نشد یا غیرفعال است'); redirect('./cargo-list.php'); }
+
+if (!$cargo) {
+    flash('error', 'بار مورد نظر یافت نشد، فعال نیست یا قبلاً راننده به آن اختصاص یافته است.');
+    redirect('./dashboard.php');
+}
+
+// صاحب بار نمی‌تواند به بار خودش پیشنهاد بدهد
+if ($cargo['owner_id'] == $user['id']) {
+    flash('error', 'شما نمی‌توانید برای بار خودتان پیشنهاد ارسال کنید.');
+    redirect('./cargo-details.php?id=' . $cargo_id);
+}
+
+// بررسی اینکه آیا این کاربر قبلاً پیشنهادی ارسال کرده است
+$stmt = $pdo->prepare("SELECT id, status FROM cargo_offers WHERE cargo_id = ? AND driver_id = ?");
+$stmt->execute(array($cargo_id, $user['id']));
+$existing_offer = $stmt->fetch();
+
+if ($existing_offer) {
+    if ($existing_offer['status'] === 'pending') {
+        flash('error', 'شما قبلاً برای این بار پیشنهاد ارسال کرده‌اید. لطفاً منتظر تایید صاحب بار باشید.');
+        redirect('./cargo-details.php?id=' . $cargo_id);
+    } elseif ($existing_offer['status'] === 'accepted') {
+        flash('error', 'پیشنهاد شما برای این بار قبلاً پذیرفته شده است.');
+        redirect('./cargo-details.php?id=' . $cargo_id);
+    }
+    // اگر وضعیت rejected باشد، اجازه می‌دهیم دوباره پیشنهاد بدهد (با آپدیت رکورد قبلی)
+}
+
+// بررسی تکمیل بودن پروفایل (برای اینکه مشخصات راننده در بارنامه ثبت شود)
+if (!isDriverProfileComplete($pdo, $user['id'])) {
+    flash('error', 'برای ارسال پیشنهاد، ابتدا باید اطلاعات پروفایل و خودروی خود را تکمیل کنید.');
+    $_SESSION['redirect_after_profile'] = './cargo-offer.php?id=' . $cargo_id;
+    redirect('./driver-profile.php');
+}
 
 $errors = array();
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    $amount = (float)(isset($_POST['amount']) ? $_POST['amount'] : 0);
-    $desc = trim(isset($_POST['description']) ? $_POST['description'] : '');
-    
-    if ($amount < 100000) $errors[] = 'حداقل ۱۰۰,۰۰۰ تومان';
-    
+    $price = (float)(isset($_POST['price']) ? $_POST['price'] : 0);
+    $description = trim(isset($_POST['description']) ? $_POST['description'] : '');
+
+    if ($price <= 0) $errors[] = 'قیمت پیشنهادی معتبر نیست.';
+
     if (empty($errors)) {
-        try {
-            $stmt = $pdo->prepare("INSERT INTO cargo_offers (cargo_id, driver_id, amount, description) 
-                VALUES (?, ?, ?, ?) ON DUPLICATE KEY UPDATE amount = VALUES(amount), 
-                description = VALUES(description), status = 'pending'");
-            $stmt->execute(array($cargoId, $user['id'], $amount, $desc ?: null));
-            
-            $pdo->prepare("INSERT INTO messages (cargo_id, sender_id, receiver_id, message) VALUES (?, ?, ?, ?)")
-                ->execute(array($cargoId, $user['id'], $cargo['owner_id'], 
-                          'پیشنهاد جدید: ' . numberFormat($amount) . ' تومان'));
-            
-            flash('success', 'پیشنهاد ثبت شد');
-            redirect('./cargo-details.php?id=' . $cargoId);
-        } catch (PDOException $ex) {
-            $errors[] = 'خطا در ثبت';
+        if ($existing_offer) {
+            // اگر پیشنهاد قبلی رد شده بود، همان را آپدیت می‌کنیم
+            $stmt = $pdo->prepare("UPDATE cargo_offers SET price = ?, description = ?, status = 'pending', created_at = NOW() WHERE id = ?");
+            $stmt->execute(array($price, $description ?: null, $existing_offer['id']));
+        } else {
+            // درج پیشنهاد جدید
+            $stmt = $pdo->prepare("INSERT INTO cargo_offers (cargo_id, driver_id, price, description, status) VALUES (?, ?, ?, ?, 'pending')");
+            $stmt->execute(array($cargo_id, $user['id'], $price, $description ?: null));
         }
+        
+        flash('success', 'پیشنهاد قیمت شما با موفقیت برای صاحب بار ارسال شد.');
+        redirect('./cargo-details.php?id=' . $cargo_id);
     }
 }
 
-$pageTitle = 'ارسال پیشنهاد';
+$pageTitle = 'ارسال پیشنهاد قیمت';
 include __DIR__ . '/../incloads/header.php';
 ?>
 
-<h5 class="mb-3"><i class="bi bi-tag"></i> ارسال پیشنهاد</h5>
+<div class="container py-3">
+    <h5 class="mb-3"><i class="bi bi-tag text-success"></i> ارسال پیشنهاد برای بار #<?= $cargo['id'] ?></h5>
 
-<div class="card">
-    <div class="card-body">
-        <div class="cargo-route mb-3">
-            <span><i class="bi bi-geo-alt-fill text-danger"></i> <?= e($cargo['origin_city']) ?></span>
-            <i class="bi bi-arrow-left"></i>
-            <span><i class="bi bi-geo-alt-fill text-success"></i> <?= e($cargo['destination_city']) ?></span>
-        </div>
-        <div class="d-flex justify-content-between mb-2">
-            <small class="text-muted">نوع بار:</small>
-            <strong><?= e($cargo['cargo_type']) ?></strong>
-        </div>
-        <div class="d-flex justify-content-between">
-            <small class="text-muted">کرایه اعلامی:</small>
-            <strong>
-                <?php if ($cargo['is_negotiable']): ?>
-                    <span class="text-info">توافقی</span>
-                <?php else: ?>
-                    <?= numberFormat($cargo['freight_charge']) ?> تومان
-                <?php endif; ?>
-            </strong>
-        </div>
-    </div>
-</div>
-
-<?php if ($errors): ?>
-    <div class="alert alert-danger">
-        <?php foreach ($errors as $e): ?><div><?= e($e) ?></div><?php endforeach; ?>
-    </div>
-<?php endif; ?>
-
-<form method="post">
-    <div class="card">
+    <div class="card mb-3">
         <div class="card-body">
-            <div class="mb-3">
-                <label class="form-label">مبلغ پیشنهادی (تومان) *</label>
-                <input type="number" name="amount" class="form-control form-control-lg" 
-                       value="<?= $cargo['is_negotiable'] ? '' : numberFormat($cargo['freight_charge']) ?>" 
-                       min="100000" step="50000" required>
+            <div class="d-flex justify-content-between mb-2">
+                <strong><?= e($cargo['cargo_type']) ?></strong>
+                <span><?= e($cargo['weight']) ?> تن</span>
             </div>
-            <div class="mb-3">
-                <label class="form-label">توضیحات (اختیاری)</label>
-                <textarea name="description" class="form-control" rows="3" 
-                          placeholder="مثلاً: با کامیون یخچال‌دار"></textarea>
+            <div class="cargo-route">
+                <span><i class="bi bi-geo-alt-fill text-danger"></i> <?= e($cargo['origin_city']) ?></span>
+                <i class="bi bi-arrow-left"></i>
+                <span><i class="bi bi-geo-alt-fill text-success"></i> <?= e($cargo['destination_city']) ?></span>
+            </div>
+            <div class="mt-2 text-muted small">کرایه فعلی: 
+                <?= $cargo['is_negotiable'] ? 'توافقی' : numberFormat($cargo['freight_charge']) . ' تومان' ?>
             </div>
         </div>
     </div>
+
+    <?php if ($errors): ?>
+        <div class="alert alert-danger">
+            <ul class="mb-0 ps-3"><?php foreach ($errors as $er): ?><li><?= e($er) ?></li><?php endforeach; ?></ul>
+        </div>
+    <?php endif; ?>
     
-    <div class="d-grid gap-2 mb-3">
-        <button type="submit" class="btn btn-success btn-lg"><i class="bi bi-send"></i> ارسال</button>
-        <a href="./cargo-details.php?id=<?= $cargoId ?>" class="btn btn-outline-secondary">انصراف</a>
-    </div>
-</form>
+    <?php if ($existing_offer && $existing_offer['status'] === 'rejected'): ?>
+        <div class="alert alert-warning">
+            <i class="bi bi-info-circle"></i> پیشنهاد قبلی شما برای این بار رد شده بود. می‌توانید قیمت جدیدی پیشنهاد دهید.
+        </div>
+    <?php endif; ?>
+
+    <form method="post">
+        <div class="card mb-3">
+            <div class="card-header"><i class="bi bi-cash-coin"></i> پیشنهاد شما</div>
+            <div class="card-body">
+                <div class="mb-3">
+                    <label class="form-label">قیمت پیشنهادی (تومان) *</label>
+                    <input type="number" name="price" class="form-control" min="1000" step="1000" 
+                           value="<?= e(isset($_POST['price']) ? $_POST['price'] : '') ?>" required>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">توضیحات (اختیاری)</label>
+                    <textarea name="description" class="form-control" rows="2" maxlength="250"><?= e(isset($_POST['description']) ? $_POST['description'] : '') ?></textarea>
+                </div>
+                <div class="alert alert-info py-2 mb-0 small">
+                    <i class="bi bi-info-circle"></i> با تایید پیشنهاد شما توسط صاحب بار، بار به شما اختصاص یافته و اطلاعات خودروی شما به‌طور خودکار در بارنامه ثبت می‌شود.
+                </div>
+            </div>
+        </div>
+
+        <div class="d-grid gap-2">
+            <button type="submit" class="btn btn-success btn-lg">ارسال پیشنهاد</button>
+            <a href="./cargo-details.php?id=<?= $cargo_id ?>" class="btn btn-outline-secondary">انصراف</a>
+        </div>
+    </form>
+</div>
 
 <?php include __DIR__ . '/../incloads/footer.php'; ?>

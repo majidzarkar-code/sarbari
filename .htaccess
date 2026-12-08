@@ -1,13 +1,40 @@
+# ============================================
+# امنیت و تنظیمات پایه
+# ============================================
 Options -Indexes
+AddDefaultCharset UTF-8
 
-# فقط فایل‌های واقعاً حساس را بلاک کن
-Options -Indexes
+# بلاک کردن فایل‌های حساس
+<FilesMatch "(^\.|\.(env|log|sql|bak|old|orig|ini|conf|sh|inc)$)">
+    Require all denied
+</FilesMatch>
 
+<FilesMatch "^(init|functions|jalali|vehicles|sms|payment|migrate|composer)\.(php|json|lock)$">
+    Require all denied
+</FilesMatch>
+
+# بلاک کردن پوشه‌های حساس
+RedirectMatch 403 ^/logs/.*$
+RedirectMatch 403 ^/\.git/.*$
+RedirectMatch 403 ^/\.env$
+RedirectMatch 403 ^/vendor/.*$
+
+# جلوگیری از حملات رایج
+<IfModule mod_headers.c>
+    Header set X-Content-Type-Options "nosniff"
+    Header set X-Frame-Options "SAMEORIGIN"
+    Header set X-XSS-Protection "1; mode=block"
+    Header set Referrer-Policy "strict-origin-when-cross-origin"
+</IfModule>
+
+# تنظیم MIME Typeها
 <IfModule mod_mime.c>
     AddType application/manifest+json .json
     AddType application/javascript .js
     AddType image/png .png
 </IfModule>
 
+# هندل خطاها (مسیر را با ساختار پروژه خود تنظیم کنید)
+ErrorDocument 403 /cargos/error.php?code=403
 ErrorDocument 404 /cargos/error.php?code=404
 ErrorDocument 500 /cargos/error.php?code=500

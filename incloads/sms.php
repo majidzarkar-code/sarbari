@@ -1,6 +1,6 @@
 <?php
 // sms.php — ارسال پیامک (حالت تست: ذخیره در فایل)
-
+if (!defined('APP_ACCESS')) { die('دسترسی غیرمجاز'); }
 function sendSMS($phone, $message) {
     $dir = __DIR__ . '/logs';
     if (!is_dir($dir)) @mkdir($dir, 0755, true);

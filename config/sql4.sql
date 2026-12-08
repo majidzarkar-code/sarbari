@@ -9,3 +9,4 @@ CREATE TABLE IF NOT EXISTS cargo_offers (
     FOREIGN KEY (cargo_id) REFERENCES cargos(id) ON DELETE CASCADE,
     FOREIGN KEY (driver_id) REFERENCES users(id) ON DELETE CASCADE
 );
+ALTER TABLE cargos ADD COLUMN assigned_at DATETIME NULL AFTER assigned_driver_id;

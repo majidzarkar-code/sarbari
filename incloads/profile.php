@@ -1,133 +1,118 @@
 <?php
 require_once __DIR__ . '/../init.php';
-requireLogin();
+requireRole(array('FreightCompany', 'CargoOwner'));
 
 $user = currentUser();
 $errors = array();
 
-if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['action'] === 'update') {
-    $fullName = trim(isset($_POST['full_name']) ? $_POST['full_name'] : '');
-    $email = trim(isset($_POST['email']) ? $_POST['email'] : '');
-    $company = trim(isset($_POST['company_name']) ? $_POST['company_name'] : '');
-    $plate = trim(isset($_POST['license_plate']) ? $_POST['license_plate'] : '');
-    $bio = trim(isset($_POST['bio']) ? $_POST['bio'] : '');
-    
-    if (empty($fullName)) $errors[] = 'نام کامل الزامی';
-    if ($email && !filter_var($email, FILTER_VALIDATE_EMAIL)) $errors[] = 'ایمیل نامعتبر';
-    
-    if (empty($errors)) {
-        $stmt = $pdo->prepare("UPDATE users SET full_name=?, email=?, company_name=?, license_plate=?, bio=? WHERE id=?");
-        $stmt->execute(array($fullName, $email ?: null, $company ?: null, $plate ?: null, $bio ?: null, $user['id']));
-        $_SESSION['full_name'] = $fullName;
-        flash('success', 'ذخیره شد');
-        redirect('profile.php');
-    }
-}
+$stmt = $pdo->prepare("SELECT * FROM users WHERE id = ?");
+$stmt->execute(array($user['id']));
+$data = $stmt->fetch();
 
-if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_FILES['avatar']) && $_FILES['avatar']['error'] === UPLOAD_ERR_OK) {
-    $f = $_FILES['avatar'];
-    $allowed = array('image/jpeg','image/png','image/webp','image/jpg');
-    if ($f['size'] > 2*1024*1024) $errors[] = 'حجم زیاد';
-    elseif (!in_array($f['type'], $allowed)) $errors[] = 'فرمت نامعتبر';
-    else {
-        $dir = __DIR__ . '/../uploads/avatars/';
-        if (!is_dir($dir)) @mkdir($dir, 0755, true);
-        $ext = strtolower(pathinfo($f['name'], PATHINFO_EXTENSION));
-        $filename = 'avatar_' . $user['id'] . '_' . time() . '.' . $ext;
-        if (move_uploaded_file($f['tmp_name'], $dir . $filename)) {
-            $stmt = $pdo->prepare("SELECT avatar FROM users WHERE id=?");
-            $stmt->execute(array($user['id']));
-            $old = $stmt->fetchColumn();
-            if ($old && file_exists($dir . $old)) @unlink($dir . $old);
-            $pdo->prepare("UPDATE users SET avatar=? WHERE id=?")->execute(array($filename, $user['id']));
-            $_SESSION['avatar'] = $filename;
-            flash('success', 'عکس تغییر کرد');
-            redirect('profile.php');
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    $company_name = trim($_POST['company_name']);
+    $company_city = trim($_POST['company_city']);
+    $company_address = trim($_POST['company_address']);
+    $company_postal = trim($_POST['company_postal_code']);
+    $company_phone = normalizePhone(trim($_POST['company_phone']));
+    $bank_card = trim($_POST['bank_card']);
+    $bank_sheba = trim($_POST['bank_sheba']);
+    $account_holder = trim($_POST['account_holder']);
+
+    // اعتبارسنجی
+    if (empty($company_name)) $errors[] = 'نام شرکت/شخص الزامی است';
+    if (empty($company_city)) $errors[] = 'شهر الزامی است';
+    if (empty($company_address)) $errors[] = 'آدرس الزامی است';
+    if (!preg_match('/^\d{10}$/', $company_postal)) $errors[] = 'کدپستی باید ۱۰ رقم باشد';
+    if (!validateIranPhone($company_phone)) $errors[] = 'شماره تلفن نامعتبر است';
+    if (empty($bank_card) && empty($bank_sheba)) $errors[] = 'وارد کردن شماره کارت یا شبا الزامی است';
+    if (empty($account_holder)) $errors[] = 'نام صاحب حساب الزامی است';
+
+    if (empty($errors)) {
+        $stmt = $pdo->prepare("UPDATE users SET company_name=?, company_city=?, company_address=?, company_postal_code=?, company_phone=?, bank_card=?, bank_sheba=?, account_holder=? WHERE id=?");
+        $stmt->execute(array($company_name, $company_city, $company_address, $company_postal, $company_phone, $bank_card, $bank_sheba, $account_holder, $user['id']));
+        
+        flash('success', 'پروفایل تجاری شما با موفقیت تکمیل شد.');
+        
+        if (isset($_SESSION['redirect_after_profile'])) {
+            $url = $_SESSION['redirect_after_profile'];
+            unset($_SESSION['redirect_after_profile']);
+            redirect($url);
+        } else {
+            redirect('/../dashboard.php');
         }
     }
 }
 
-$stmt = $pdo->prepare("SELECT * FROM users WHERE id = ?");
-$stmt->execute(array($user['id']));
-$userData = $stmt->fetch();
-
-$stats = getUserStats($pdo, $user['id'], $user['role']);
-$avatarPath = avatarUrl($userData['avatar']);
-
-$pageTitle = 'پروفایل';
-include __DIR__ . '/../incloads/header.php';
+$pageTitle = 'تکمیل پروفایل تجاری';
+include __DIR__ . '/header.php';
 ?>
 
-<h5 class="mb-3"><i class="bi bi-person-circle"></i> پروفایل</h5>
-
-<?php if ($errors): ?>
-    <div class="alert alert-danger"><?php foreach ($errors as $e): ?><div><?= e($e) ?></div><?php endforeach; ?></div>
-<?php endif; ?>
-
-<div class="card">
-    <div class="card-body text-center py-4">
-        <form method="post" enctype="multipart/form-data" class="mb-3">
-            <label for="avatarInput" style="cursor:pointer;display:inline-block;position:relative;">
-                <img src="<?= $avatarPath ?>" style="width:110px;height:110px;border-radius:50%;object-fit:cover;border:4px solid #0d6efd;">
-                <div style="position:absolute;bottom:0;right:0;background:#0d6efd;color:#fff;width:32px;height:32px;border-radius:50%;display:flex;align-items:center;justify-content:center;border:2px solid #fff;">
-                    <i class="bi bi-camera-fill"></i>
-                </div>
-            </label>
-            <input type="file" name="avatar" id="avatarInput" accept="image/*" style="display:none;" onchange="this.form.submit()">
-            <small class="d-block text-muted mt-2">برای تغییر عکس کلیک کنید</small>
-        </form>
-        <h5><?= e($userData['full_name']) ?></h5>
-        <p class="text-muted" dir="ltr"><?= e($userData['phone']) ?></p>
-        <span class="badge bg-primary"><?= roleLabel($userData['role']) ?></span>
-        <?php if ($userData['company_name']): ?>
-            <div class="mt-2 small text-muted"><i class="bi bi-building"></i> <?= e($userData['company_name']) ?></div>
-        <?php endif; ?>
-        <?php if ($userData['license_plate']): ?>
-            <div class="mt-2 small text-muted"><i class="bi bi-truck"></i> پلاک: <?= e($userData['license_plate']) ?></div>
-        <?php endif; ?>
-        <div class="mt-3 small text-muted"><i class="bi bi-calendar"></i> عضویت از <?= toJalali($userData['created_at']) ?></div>
+<div class="container py-3">
+    <div class="alert alert-warning">
+        <i class="bi bi-exclamation-triangle"></i> برای ثبت بار، ابتدا باید اطلاعات شرکت/شخص و اطلاعات بانکی خود را تکمیل کنید.
     </div>
-</div>
 
-<div class="row g-2 mb-3">
-    <div class="col-6 col-md-3"><div class="stat-card"><i class="bi bi-box-seam icon text-primary"></i>
-        <div class="value"><?= numberFormat($stats['total']) ?></div>
-        <div class="label"><?= $userData['role']==='Driver'?'کل حمل‌ها':'کل بارها' ?></div></div></div>
-    <div class="col-6 col-md-3"><div class="stat-card"><i class="bi bi-truck icon text-warning"></i>
-        <div class="value"><?= numberFormat($stats['in_transit']) ?></div><div class="label">در حال حمل</div></div></div>
-    <div class="col-6 col-md-3"><div class="stat-card"><i class="bi bi-check-circle icon text-info"></i>
-        <div class="value"><?= numberFormat($stats['delivered']) ?></div><div class="label">تحویل شده</div></div></div>
-    <div class="col-6 col-md-3"><div class="stat-card"><i class="bi bi-person icon text-success"></i>
-        <div class="value"><?= numberFormat($stats['active']) ?></div><div class="label">فعال</div></div></div>
-</div>
-
-<form method="post">
-    <input type="hidden" name="action" value="update">
-    <div class="card">
-        <div class="card-header"><i class="bi bi-pencil"></i> ویرایش</div>
-        <div class="card-body">
-            <div class="mb-3"><label class="form-label">نام کامل</label>
-                <input type="text" name="full_name" class="form-control" value="<?= e($userData['full_name']) ?>" required></div>
-            <div class="mb-3"><label class="form-label">ایمیل</label>
-                <input type="email" name="email" class="form-control" value="<?= e($userData['email']) ?>"></div>
-            <div class="mb-3"><label class="form-label">موبایل</label>
-                <input type="tel" class="form-control" value="<?= e($userData['phone']) ?>" disabled></div>
-            <?php if ($userData['role'] === 'FreightCompany'): ?>
-                <div class="mb-3"><label class="form-label">نام شرکت</label>
-                    <input type="text" name="company_name" class="form-control" value="<?= e($userData['company_name']) ?>"></div>
-            <?php endif; ?>
-            <?php if ($userData['role'] === 'Driver'): ?>
-                <div class="mb-3"><label class="form-label">پلاک</label>
-                    <input type="text" name="license_plate" class="form-control" value="<?= e($userData['license_plate']) ?>"></div>
-            <?php endif; ?>
-            <div class="mb-3"><label class="form-label">درباره من</label>
-                <textarea name="bio" class="form-control" rows="3"><?= e($userData['bio']) ?></textarea></div>
+    <?php if ($errors): ?>
+        <div class="alert alert-danger">
+            <ul class="mb-0 ps-3"><?php foreach ($errors as $er): ?><li><?= e($er) ?></li><?php endforeach; ?></ul>
         </div>
-    </div>
-    <div class="d-grid gap-2 mb-3">
-        <button type="submit" class="btn btn-primary btn-lg"><i class="bi bi-check-circle"></i> ذخیره</button>
-        <a href="logout.php" class="btn btn-outline-danger"><i class="bi bi-box-arrow-left"></i> خروج</a>
-    </div>
-</form>
+    <?php endif; ?>
 
-<?php include __DIR__ . '/../incloads/footer.php'; ?>
+    <form method="post">
+        <div class="card mb-3">
+            <div class="card-header"><i class="bi bi-building"></i> اطلاعات شرکت / شخص</div>
+            <div class="card-body">
+                <div class="row g-3">
+                    <div class="col-12">
+                        <label class="form-label">نام شرکت / نام و نام خانوادگی *</label>
+                        <input type="text" name="company_name" class="form-control" value="<?= e(isset($_POST['company_name']) ? $_POST['company_name'] : $data['company_name']) ?>" required>
+                    </div>
+                    <div class="col-6">
+                        <label class="form-label">شهر *</label>
+                        <input type="text" name="company_city" class="form-control" value="<?= e(isset($_POST['company_city']) ? $_POST['company_city'] : $data['company_city']) ?>" required>
+                    </div>
+                    <div class="col-6">
+                        <label class="form-label">کدپستی (۱۰ رقم) *</label>
+                        <input type="text" name="company_postal_code" class="form-control" maxlength="10" value="<?= e(isset($_POST['company_postal_code']) ? $_POST['company_postal_code'] : $data['company_postal_code']) ?>" required>
+                    </div>
+                    <div class="col-12">
+                        <label class="form-label">آدرس دقیق *</label>
+                        <textarea name="company_address" class="form-control" rows="2" required><?= e(isset($_POST['company_address']) ? $_POST['company_address'] : $data['company_address']) ?></textarea>
+                    </div>
+                    <div class="col-12">
+                        <label class="form-label">تلفن ثابت شرکت *</label>
+                        <input type="text" name="company_phone" class="form-control" placeholder="02112345678" value="<?= e(isset($_POST['company_phone']) ? $_POST['company_phone'] : $data['company_phone']) ?>" required>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="card mb-3">
+            <div class="card-header"><i class="bi bi-credit-card"></i> اطلاعات بانکی (جهت استرداد کرایه)</div>
+            <div class="card-body">
+                <div class="row g-3">
+                    <div class="col-12">
+                        <label class="form-label">نام صاحب حساب *</label>
+                        <input type="text" name="account_holder" class="form-control" value="<?= e(isset($_POST['account_holder']) ? $_POST['account_holder'] : $data['account_holder']) ?>" required>
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label">شماره کارت (اختیاری)</label>
+                        <input type="text" name="bank_card" class="form-control" dir="ltr" maxlength="16" placeholder="6037********1234" value="<?= e(isset($_POST['bank_card']) ? $_POST['bank_card'] : $data['bank_card']) ?>">
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label">شماره شبا (اختیاری)</label>
+                        <input type="text" name="bank_sheba" class="form-control" dir="ltr" maxlength="24" placeholder="IR************" value="<?= e(isset($_POST['bank_sheba']) ? $_POST['bank_sheba'] : $data['bank_sheba']) ?>">
+                    </div>
+                    <div class="col-12 mt-2">
+                        <small class="text-muted">حداقل یکی از موارد شماره کارت یا شبا باید وارد شود.</small>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <button type="submit" class="btn btn-success w-100 btn-lg">ذخیره اطلاعات و بازگشت</button>
+    </form>
+</div>
+
+<?php include __DIR__ . '/footer.php'; ?>

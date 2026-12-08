@@ -68,20 +68,18 @@ include __DIR__ . '/../incloads/header.php';
             <?php else: ?><?= numberFormat($c['freight_charge']) ?> تومان<?php endif; ?>
         </div>
         
-        <div class="d-flex gap-2 mt-2 flex-wrap">
-            <a href="./cargo-details.php?id=<?= $c['id'] ?>" class="btn btn-sm btn-primary"><i class="bi bi-eye"></i> مشاهده</a>
-            <?php if ($user['role'] === 'Admin' || $c['owner_id'] == $user['id']): ?>
-                <a href="./cargo-edit.php?id=<?= $c['id'] ?>" class="btn btn-sm btn-warning"><i class="bi bi-pencil"></i> ویرایش</a>
-                <?php if ($c['status'] !== 'Delivered'): ?>
-                    <a href="./cargo-deliver.php?id=<?= $c['id'] ?>" class="btn btn-sm btn-success" data-confirm="مطمئنید؟">
-                        <i class="bi bi-check-circle"></i> تحویل شد
-                    </a>
-                <?php endif; ?>
-                <a href="./cargo-delete.php?id=<?= $c['id'] ?>" class="btn btn-sm btn-danger" data-confirm="از حذف مطمئنید؟">
-                    <i class="bi bi-trash"></i> حذف
-                </a>
-            <?php endif; ?>
-        </div>
+       <?php if ($user['role'] === 'Admin' || $c['owner_id'] == $user['id']): ?>
+    <a href="./cargo-edit.php?id=<?= $c['id'] ?>" class="btn btn-sm btn-warning"><i class="bi bi-pencil"></i> ویرایش</a>
+    <?php if ($c['status'] !== 'Delivered'): ?>
+        <a href="./cargo-deliver.php?id=<?= $c['id'] ?>" class="btn btn-sm btn-success" data-confirm="مطمئنید؟">
+            <i class="bi bi-check-circle"></i> تحویل شد
+        </a>
+    <?php endif; ?>
+    <!-- گزینه ثبت دوباره بار -->
+    <a href="./cargo-create.php?repost=<?= $c['id'] ?>" class="btn btn-sm btn-outline-primary">
+        <i class="bi bi-arrow-repeat"></i> ثبت دوباره
+    </a>
+<?php endif; ?>
     </div>
 <?php endforeach; else: ?>
     <div class="text-center py-5 text-muted">
